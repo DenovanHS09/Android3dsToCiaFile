@@ -5,6 +5,8 @@ import love.digimons.f3dstocia.ui.working.WorkingFragment;
 import android.app.ProgressDialog;
 import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -26,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -49,6 +52,14 @@ public class MainActivity extends AppCompatActivity implements WorkingFragment.O
         ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
+        // If the previous launch crashed, enter a safe diagnostic screen first.
+        // This lets the user copy the saved stack trace without repeating the crash.
+        File previousCrash = CrashReporter.getReportFile((CrashReporter) getApplication());
+        if (previousCrash.isFile()) {
+            showPreviousCrashReport(previousCrash);
+            return;
+        }
+
         MaterialToolbar toolbar = binding.toolbar;
         setSupportActionBar(toolbar);
         AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(
@@ -58,6 +69,37 @@ public class MainActivity extends AppCompatActivity implements WorkingFragment.O
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
+    }
+
+
+    private void showPreviousCrashReport(File reportFile) {
+        String report;
+        try {
+            report = new String(Files.readAllBytes(reportFile.toPath()), StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            report = "No se pudo leer el informe: " + error.getMessage();
+        }
+        if (report.length() > 12000) {
+            report = report.substring(0, 12000) + "\n\n[Informe truncado para mostrarlo en pantalla]";
+        }
+        final String reportToCopy = report;
+        new AlertDialog.Builder(this)
+                .setTitle("Se detectó un cierre inesperado")
+                .setMessage("La ejecución anterior terminó con un error. Copia este informe y envíamelo para localizar la causa.\n\n" + reportToCopy)
+                .setPositiveButton("Copiar informe", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Informe de error Conversor 3DS", reportToCopy));
+                        Toast.makeText(this, "Informe copiado. Pégalo en el chat.", Toast.LENGTH_LONG).show();
+                        reportFile.delete();
+                    } else {
+                        Toast.makeText(this, "No se pudo acceder al portapapeles.", Toast.LENGTH_LONG).show();
+                    }
+                    finish();
+                })
+                .setNegativeButton("Cerrar", (dialog, which) -> finish())
+                .setCancelable(false)
+                .show();
     }
 
     @Override
