@@ -2,10 +2,8 @@ package love.digimons.f3dstocia;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.*;
 import java.nio.ByteBuffer;
@@ -28,31 +26,45 @@ public class File3dsTocia {
 	public static byte[] ncch_header;
 	public static byte[] extheader;
     public static void show_progress(int val, int maxval, Context ct) {
-        int minval = Math.min(val, maxval);
-        double percent = (minval / (double) maxval) * 100;
-		System.out.printf("\r  %.1f%% %10d / %d", percent, minval, maxval);
-		System.out.flush();
-		if((int)percent % 25 == 0) {
-			Toast toast = Toast.makeText(ct, (int) percent + "%", Toast.LENGTH_SHORT);
-			toast.show();
-		}
+        if (maxval <= 0) {
+            return;
+        }
+        int completed = Math.max(0, Math.min(val, maxval));
+        int percent = (int) ((completed / (double) maxval) * 100);
+        System.out.printf("\r  %d%% %10d / %d", percent, completed, maxval);
+        System.out.flush();
     }
 
-	public static void tmp1(int left, Context ct) throws IOException {
-		for (int index = 0; index < Math.floor((game_cxi_size / (float)READ_SIZE)) + 1; index++) {
-			int to_read = Math.min(READ_SIZE, left);
-			byte[] tmpread = new byte[to_read];
-			rom.read(tmpread,0,to_read);
-			game_cxi_hash.update(tmpread);
-			cia.write(tmpread);
-			left -= READ_SIZE;
-			show_progress(game_cxi_size - left, game_cxi_size,ct);
-			if (left <= 0) {
-				System.out.println();
-				break;
-			}
-		}
-	}
+    /**
+     * Copies exactly the requested section while updating that section's own digest.
+     * A bounded buffer keeps memory use predictable on low-memory Android devices.
+     */
+    public static void tmp1(int length, MessageDigest digest, Context context) throws IOException {
+        if (length < 0) {
+            throw new IOException("Invalid content section size: " + length);
+        }
+
+        byte[] buffer = new byte[64 * 1024];
+        int remaining = length;
+        int copied = 0;
+        while (remaining > 0) {
+            int requested = Math.min(buffer.length, remaining);
+            int count = rom.read(buffer, 0, requested);
+            if (count < 0) {
+                throw new EOFException("Unexpected end of input while copying a content section.");
+            }
+            if (count == 0) {
+                continue;
+            }
+
+            digest.update(buffer, 0, count);
+            cia.write(buffer, 0, count);
+            copied += count;
+            remaining -= count;
+            show_progress(copied, length, context);
+        }
+        System.out.println();
+    }
 
 	public static int tmp2() throws IOException {
         byte[] buffer = new byte[4];
@@ -72,18 +84,34 @@ public class File3dsTocia {
         return data;
     }
 
-	 public static byte[] decompress(byte[] compressedData) throws IOException, DataFormatException {
+    public static byte[] decompress(byte[] compressedData) throws IOException, DataFormatException {
         Inflater inflater = new Inflater();
-        inflater.setInput(compressedData);
-
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream(compressedData.length);
-        byte[] buffer = new byte[1024];
-        while (!inflater.finished()) {
-            int count = inflater.inflate(buffer);
-            outputStream.write(buffer, 0, count);
+        try {
+            inflater.setInput(compressedData);
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream(compressedData.length);
+            byte[] buffer = new byte[4096];
+            final int maxDecompressedSize = 16 * 1024 * 1024;
+            while (!inflater.finished()) {
+                int count = inflater.inflate(buffer);
+                if (count > 0) {
+                    if (outputStream.size() + count > maxDecompressedSize) {
+                        throw new IOException("Decompressed metadata exceeds the allowed size.");
+                    }
+                    outputStream.write(buffer, 0, count);
+                    continue;
+                }
+                if (inflater.needsDictionary()) {
+                    throw new DataFormatException("Compressed metadata requires an unsupported dictionary.");
+                }
+                if (inflater.needsInput()) {
+                    throw new EOFException("Compressed metadata ended before the stream was complete.");
+                }
+                throw new IOException("Unable to make progress while decompressing metadata.");
+            }
+            return outputStream.toByteArray();
+        } finally {
+            inflater.end();
         }
-        outputStream.close();
-        return outputStream.toByteArray();
     }
 
 	private static byte[] concatenate(byte[] first, byte[] second) {
@@ -141,13 +169,8 @@ public class File3dsTocia {
 		System.arraycopy(extheader, 0x1C0, save_size, 0, 4);
 		rom.seek(game_cxi_offset);
 
-		ArrayList<Byte> ncchHeader = new ArrayList<>();
-		byte[] extheader_buffer = new byte[0x200];
-		int bytesRead = rom.read(extheader_buffer);
-		for (int i = 0; i < bytesRead; i++) {
-			ncchHeader.add(extheader_buffer[i]);
-		}
-		ncch_header = Bytes.toArray(ncchHeader);
+        ncch_header = new byte[0x200];
+        rom.readFully(ncch_header);
 
 		System.arraycopy(new_extheader_hash, 0, ncch_header, 0x160, 32);
 
@@ -196,7 +219,7 @@ public class File3dsTocia {
 
 		rom.seek(game_cxi_offset + 0x200 + 0x400);
 		int left = game_cxi_size - 0x200 - 0x400;
-		tmp1(left,context);
+		tmp1(left, game_cxi_hash, context);
 		cia.seek(0x38D4);
 		MessageDigest game_cxi_hash_cia_write = (MessageDigest) game_cxi_hash.clone();
 		cia.write(game_cxi_hash_cia_write.digest());
@@ -210,7 +233,7 @@ public class File3dsTocia {
 		MessageDigest manual_cfa_hash = MessageDigest.getInstance("SHA-256");
 		rom.seek(manual_cfa_offset);
 		left = manual_cfa_size;
-		tmp1(left,context);
+		tmp1(left, manual_cfa_hash, context);
 		cia.seek(0x3904);
 		MessageDigest manual_cfa_hash_cia_write = (MessageDigest) manual_cfa_hash.clone();
 		cia.write(manual_cfa_hash_cia_write.digest());
