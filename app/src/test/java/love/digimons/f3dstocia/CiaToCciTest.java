@@ -63,6 +63,31 @@ public class CiaToCciTest {
     }
 
     @Test
+    public void createsSameNcsdContainerWithThreeDsExtension() throws Exception {
+        File input = createCia(false, true);
+        File output = new File(input.getParentFile(), "cia-to-cci-output-" + System.nanoTime() + ".3ds");
+        try {
+            CiaToCci.convert(input, output, null);
+            assertTrue(output.isFile());
+            try (RandomAccessFile image = new RandomAccessFile(output, "r")) {
+                image.seek(0x100);
+                assertEquals('N', image.readByte());
+                assertEquals('C', image.readByte());
+                assertEquals('S', image.readByte());
+                assertEquals('D', image.readByte());
+                image.seek(0x4000 + 0x100);
+                assertEquals('N', image.readByte());
+                assertEquals('C', image.readByte());
+                assertEquals('C', image.readByte());
+                assertEquals('H', image.readByte());
+            }
+        } finally {
+            input.delete();
+            output.delete();
+        }
+    }
+
+    @Test
     public void rejectsEncryptedCiaContent() throws Exception {
         File input = createCia(true, true);
         File output = File.createTempFile("cia-to-cci-encrypted", ".cci");

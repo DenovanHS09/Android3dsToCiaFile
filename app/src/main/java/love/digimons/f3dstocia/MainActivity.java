@@ -1,6 +1,7 @@
 package love.digimons.f3dstocia;
 
 import android.app.ProgressDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -102,6 +103,22 @@ public class MainActivity extends AppCompatActivity {
 
         final Uri uri = data.getData();
         final String inputName = getFileName(uri);
+        String extension = inputName.toLowerCase(Locale.ROOT);
+        if (extension.endsWith(".cia")) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Formato de salida")
+                    .setItems(new String[]{"Nintendo 3DS (.3ds) — Azahar", "CCI (.cci) — Azahar"},
+                            (dialog, which) -> startConversion(uri, inputName,
+                                    which == 0 ? ".3ds" : ".cci"))
+                    .setNegativeButton("Cancelar", null)
+                    .show();
+        } else {
+            startConversion(uri, inputName, ".3ds");
+        }
+    }
+
+    private void startConversion(final Uri uri, final String inputName,
+                                 final String ciaOutputExtension) {
         final TextView resultView = findViewById(R.id.textViewResult);
         final File tempFile = new File(getCacheDir(), "selected-input.bin");
 
@@ -133,7 +150,7 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 if (CiaToCci.isCia(tempFile)) {
-                    File candidate = new File(outputDirectory, baseName + ".cci");
+                    File candidate = new File(outputDirectory, baseName + ciaOutputExtension);
                     if (candidate.exists()) throw new IOException("Ya existe un archivo con ese nombre: " + candidate.getName());
                     outputFile = candidate;
                     CiaToCci.convert(tempFile, outputFile, (completed, total) ->
@@ -142,12 +159,17 @@ public class MainActivity extends AppCompatActivity {
                                     progressDialog.setIndeterminate(false);
                                     progressDialog.setMax(100);
                                     progressDialog.setProgress((int) (completed * 100 / Math.max(1, total)));
-                                    progressDialog.setMessage("Reconstruyendo CCI...");
+                                    progressDialog.setMessage("Reconstruyendo imagen NCSD...");
                                 }
                             }));
                     final File result = outputFile;
+                    final String selectedExtension = ciaOutputExtension;
                     mainHandler.post(() -> {
-                        resultView.setText("Conversión CIA → CCI completada.\n\nAviso: el encabezado NCSD reconstruido no está firmado por Nintendo; requiere un entorno compatible con imágenes reconstruidas.\n\nRuta: " + result.getPath());
+                        resultView.setText("Conversión CIA → " + selectedExtension + " completada.\n\n"
+                                + "Aviso: la cabecera NCSD reconstruida no está firmada por Nintendo. "
+                                + "Está orientada a emuladores como Azahar y entornos compatibles; "
+                                + "no se garantiza su funcionamiento como cartucho original.\n\nRuta: "
+                                + result.getPath());
                         Toast.makeText(this, "Conversión completada.", Toast.LENGTH_LONG).show();
                     });
                 } else if (isCci(tempFile)) {
