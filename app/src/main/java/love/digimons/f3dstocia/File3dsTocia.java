@@ -92,9 +92,13 @@ public class File3dsTocia {
             inflater.setInput(compressedData);
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream(compressedData.length);
             byte[] buffer = new byte[4096];
+            final int maxDecompressedSize = 16 * 1024 * 1024;
             while (!inflater.finished()) {
                 int count = inflater.inflate(buffer);
                 if (count > 0) {
+                    if (outputStream.size() + count > maxDecompressedSize) {
+                        throw new IOException("Decompressed metadata exceeds the allowed size.");
+                    }
                     outputStream.write(buffer, 0, count);
                     continue;
                 }
@@ -167,13 +171,8 @@ public class File3dsTocia {
 		System.arraycopy(extheader, 0x1C0, save_size, 0, 4);
 		rom.seek(game_cxi_offset);
 
-		ArrayList<Byte> ncchHeader = new ArrayList<>();
-		byte[] extheader_buffer = new byte[0x200];
-		int bytesRead = rom.read(extheader_buffer);
-		for (int i = 0; i < bytesRead; i++) {
-			ncchHeader.add(extheader_buffer[i]);
-		}
-		ncch_header = Bytes.toArray(ncchHeader);
+        ncch_header = new byte[0x200];
+        rom.readFully(ncch_header);
 
 		System.arraycopy(new_extheader_hash, 0, ncch_header, 0x160, 32);
 
