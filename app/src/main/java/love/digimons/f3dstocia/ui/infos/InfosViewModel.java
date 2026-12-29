@@ -5,12 +5,10 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 public class InfosViewModel extends ViewModel {
-
-    private final MutableLiveData<String> mText;
+    private final MutableLiveData<String> mText = new MutableLiveData<>();
 
     public InfosViewModel() {
-        mText = new MutableLiveData<>();
-        mText.setValue("算法：https://github.com/ihaveamac\n移植：pholaneckes");
+        mText.setValue("");
     }
 
     public LiveData<String> getText() {
