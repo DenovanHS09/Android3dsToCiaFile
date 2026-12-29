@@ -126,6 +126,16 @@ public class CiaToCciTest {
         if (!validHash) hash[0] ^= 0x7F;
         System.arraycopy(hash, 0, tmd, chunk + 0x10, hash.length);
 
+        int infoRecords = body + 0xC4;
+        putU16be(tmd, infoRecords, 0);
+        putU16be(tmd, infoRecords + 2, 1);
+        byte[] chunkHash = MessageDigest.getInstance("SHA-256")
+                .digest(Arrays.copyOfRange(tmd, chunk, chunk + 0x30));
+        System.arraycopy(chunkHash, 0, tmd, infoRecords + 4, chunkHash.length);
+        byte[] infoHash = MessageDigest.getInstance("SHA-256")
+                .digest(Arrays.copyOfRange(tmd, infoRecords, infoRecords + (64 * 0x24)));
+        System.arraycopy(infoHash, 0, tmd, body + 0xA4, infoHash.length);
+
         try (RandomAccessFile cia = new RandomAccessFile(file, "rw")) {
             cia.setLength(CONTENT_OFFSET + CONTENT_SIZE);
             cia.seek(0);

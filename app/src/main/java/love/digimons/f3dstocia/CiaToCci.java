@@ -114,9 +114,29 @@ public final class CiaToCci {
                 throw new IOException("Esta primera versión solo admite CIA con un único contenido. Se rechazó el paquete para evitar perder DLC, actualizaciones u otros contenidos.");
             }
 
-            long chunkOffset = tmdOffset + signedHeaderOffset + 0xC4 + (64L * 0x24);
+            long infoRecordsOffset = tmdOffset + signedHeaderOffset + 0xC4;
+            long infoRecordsSize = 64L * 0x24;
+            long chunkOffset = infoRecordsOffset + infoRecordsSize;
             if (chunkOffset + 0x30 > tmdOffset + tmdSize) {
                 throw new IOException("La tabla de contenidos del TMD está truncada.");
+            }
+            if (readU16BigEndian(input, infoRecordsOffset) != 0
+                    || readU16BigEndian(input, infoRecordsOffset + 2) != contentCount) {
+                throw new IOException("Los registros de información del TMD no describen el contenido de forma coherente.");
+            }
+            byte[] expectedInfoHash = new byte[32];
+            input.seek(tmdOffset + signedHeaderOffset + 0xA4);
+            input.readFully(expectedInfoHash);
+            byte[] actualInfoHash = hashRange(input, infoRecordsOffset, infoRecordsSize);
+            if (!MessageDigest.isEqual(expectedInfoHash, actualInfoHash)) {
+                throw new IOException("El hash de los registros de información del TMD no coincide.");
+            }
+            byte[] expectedChunkHash = new byte[32];
+            input.seek(infoRecordsOffset + 4);
+            input.readFully(expectedChunkHash);
+            byte[] actualChunkHash = hashRange(input, chunkOffset, contentCount * 0x30L);
+            if (!MessageDigest.isEqual(expectedChunkHash, actualChunkHash)) {
+                throw new IOException("El hash de los registros de contenido del TMD no coincide.");
             }
             int contentIndex = readU16BigEndian(input, chunkOffset + 4);
             int contentFlags = readU16BigEndian(input, chunkOffset + 6);
@@ -336,6 +356,21 @@ public final class CiaToCci {
             result[result.length - 1 - i] = temp;
         }
         return result;
+    }
+
+    private static byte[] hashRange(RandomAccessFile input, long offset, long length) throws IOException {
+        MessageDigest digest = sha256();
+        byte[] buffer = new byte[COPY_BUFFER_SIZE];
+        input.seek(offset);
+        long remaining = length;
+        while (remaining > 0) {
+            checkCancelled();
+            int amount = (int) Math.min(buffer.length, remaining);
+            input.readFully(buffer, 0, amount);
+            digest.update(buffer, 0, amount);
+            remaining -= amount;
+        }
+        return digest.digest();
     }
 
     private static MessageDigest sha256() throws IOException {
