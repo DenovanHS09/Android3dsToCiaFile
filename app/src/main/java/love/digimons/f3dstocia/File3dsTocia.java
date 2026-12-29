@@ -2,10 +2,8 @@ package love.digimons.f3dstocia;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.*;
 import java.nio.ByteBuffer;
