@@ -1,5 +1,7 @@
 package love.digimons.f3dstocia;
 
+import love.digimons.f3dstocia.ui.working.WorkingFragment;
+
 import android.app.ProgressDialog;
 import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
