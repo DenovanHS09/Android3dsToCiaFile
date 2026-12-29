@@ -21,9 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
-import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
-import java.util.zip.DataFormatException;
 
 import love.digimons.f3dstocia.databinding.ActivityMainBinding;
 
