@@ -99,7 +99,7 @@ public final class CiaToCci {
                 throw new IOException("Las secciones declaradas exceden el tamaño real del CIA.");
             }
 
-            long signatureType = readU32(input, tmdOffset);
+            long signatureType = readU32BigEndian(input, tmdOffset);
             int signedHeaderOffset = tmdHeaderOffset(signatureType);
             if (signedHeaderOffset < 0 || tmdSize < signedHeaderOffset + 0xA0) {
                 throw new IOException("El tipo o tamaño de la firma TMD no es compatible.");
@@ -271,6 +271,11 @@ public final class CiaToCci {
         file.seek(offset);
         long value = file.readLong();
         return Long.reverseBytes(value);
+    }
+
+    private static long readU32BigEndian(RandomAccessFile file, long offset) throws IOException {
+        file.seek(offset);
+        return Integer.toUnsignedLong(file.readInt());
     }
 
     private static long readU64BigEndian(RandomAccessFile file, long offset) throws IOException {
