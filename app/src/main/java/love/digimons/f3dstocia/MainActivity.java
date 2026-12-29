@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
         Uri uri = data.getData();
         TextView textViewResult = findViewById(R.id.textViewResult);
         File tempFile = new File(getCacheDir(), "selected-input.3ds");
+        File outputFile = null;
 
         try {
             String filename = getOutputName(getFileName(uri));
@@ -108,18 +109,44 @@ public class MainActivity extends AppCompatActivity {
                 throw new IOException("Unable to create the output directory.");
             }
 
-            File outputFile = new File(outputDirectory, filename + ".cia");
+            outputFile = new File(outputDirectory, filename + ".cia");
             textViewResult.setText("");
             File3dsTocia.toCia(uri, outputFile, textViewResult, filename, tempFile, this);
             Toast.makeText(this, "Conversion completed.", Toast.LENGTH_LONG).show();
         } catch (IOException | CloneNotSupportedException | DataFormatException
                  | NoSuchAlgorithmException e) {
-            textViewResult.setText("Conversion failed: " + e.getMessage());
+            closeConversionFiles();
+            if (outputFile != null && outputFile.exists() && !outputFile.delete()) {
+                textViewResult.setText("Conversion failed and the incomplete output could not be deleted: "
+                        + e.getMessage());
+            } else {
+                textViewResult.setText("Conversion failed: " + e.getMessage());
+            }
             Toast.makeText(this, "Conversion failed. Check the details.", Toast.LENGTH_LONG).show();
         } finally {
-            if (tempFile.exists() && !tempFile.delete()) {
-                tempFile.deleteOnExit();
+            closeConversionFiles();
+            if (tempFile.exists()) {
+                tempFile.delete();
             }
+        }
+    }
+
+    private void closeConversionFiles() {
+        try {
+            if (File3dsTocia.rom != null) {
+                File3dsTocia.rom.close();
+                File3dsTocia.rom = null;
+            }
+        } catch (IOException ignored) {
+            // The conversion result or original error is more useful to the user.
+        }
+        try {
+            if (File3dsTocia.cia != null) {
+                File3dsTocia.cia.close();
+                File3dsTocia.cia = null;
+            }
+        } catch (IOException ignored) {
+            // The conversion result or original error is more useful to the user.
         }
     }
 
