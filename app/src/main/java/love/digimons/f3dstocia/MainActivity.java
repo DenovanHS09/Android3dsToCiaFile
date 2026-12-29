@@ -9,7 +9,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
-import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -33,13 +32,14 @@ import java.util.concurrent.Future;
 import com.google.android.material.appbar.MaterialToolbar;
 import love.digimons.f3dstocia.databinding.ActivityMainBinding;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements WorkingFragment.OnWorkingFragmentListener {
     private static final int REQUEST_CODE_PICK_FILE = 1;
     private final ExecutorService conversionExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Future<?> currentTask;
     private ProgressDialog progressDialog;
     private volatile boolean conversionCancelled;
+    private TextView resultView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,8 +56,17 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
-        Button buttonSelectFile = findViewById(R.id.buttonSelectFile);
-        buttonSelectFile.setOnClickListener(v -> selectFile());
+    }
+
+    @Override
+    public void onSelectFileRequested(TextView view) {
+        resultView = view;
+        selectFile();
+    }
+
+    @Override
+    public void onWorkingViewDestroyed(TextView view) {
+        if (resultView == view) resultView = null;
     }
 
     private void selectFile() {
@@ -122,7 +131,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void startConversion(final Uri uri, final String inputName,
                                  final String ciaOutputExtension) {
-        final TextView resultView = findViewById(R.id.textViewResult);
+        final TextView resultView = this.resultView;
+        if (resultView == null) {
+            Toast.makeText(this, "La pantalla de conversión no está disponible.", Toast.LENGTH_LONG).show();
+            return;
+        }
         final File tempFile = new File(getCacheDir(), "selected-input.bin");
 
         conversionCancelled = false;
