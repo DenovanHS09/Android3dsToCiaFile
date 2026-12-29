@@ -190,9 +190,10 @@ public final class CiaToCci {
                 throw new IOException("El CCI resultante excede el límite de tamaño admitido.");
             }
 
+            long mediaSize = selectMediaSize(outputLength);
             byte[] ncsd = new byte[NCSD_HEADER_SIZE];
             ncsd[0x100] = 'N'; ncsd[0x101] = 'C'; ncsd[0x102] = 'S'; ncsd[0x103] = 'D';
-            putU32le(ncsd, 0x104, (128L * 1024L * 1024L) / MEDIA_UNIT);
+            putU32le(ncsd, 0x104, mediaSize / MEDIA_UNIT);
             System.arraycopy(ncchHeader, 0x108, ncsd, 0x108, 8);
             putU32le(ncsd, 0x120, CCI_PARTITION_OFFSET / MEDIA_UNIT);
             putU32le(ncsd, 0x124, paddedContentSize / MEDIA_UNIT);
@@ -231,6 +232,18 @@ public final class CiaToCci {
         } finally {
             if (createdOutput && !completed && outputFile.exists()) outputFile.delete();
         }
+    }
+
+    private static long selectMediaSize(long usedSize) throws IOException {
+        long[] supported = {
+                128L * 1024 * 1024, 256L * 1024 * 1024, 512L * 1024 * 1024,
+                1024L * 1024 * 1024, 2L * 1024 * 1024 * 1024,
+                4L * 1024 * 1024 * 1024, 8L * 1024 * 1024 * 1024
+        };
+        for (long capacity : supported) {
+            if (usedSize <= capacity) return capacity;
+        }
+        throw new IOException("El contenido supera la capacidad máxima admitida para una imagen CCI.");
     }
 
     private static int tmdHeaderOffset(long signatureType) {
