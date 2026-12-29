@@ -81,7 +81,12 @@ public class MainActivity extends AppCompatActivity {
         if (!".3ds".equals(extension) && !".cci".equals(extension)) {
             throw new IOException("Unsupported file type. Select a .3ds or .cci file.");
         }
-        return inputName.substring(0, extensionIndex);
+        String baseName = inputName.substring(0, extensionIndex)
+                .replace("/", "_").replace("\\", "_").replace(":", "_");
+        if (baseName.trim().isEmpty() || ".".equals(baseName) || "..".equals(baseName)) {
+            throw new IOException("The selected file name is invalid.");
+        }
+        return baseName;
     }
 
     @Override
@@ -113,8 +118,7 @@ public class MainActivity extends AppCompatActivity {
             textViewResult.setText("");
             File3dsTocia.toCia(uri, outputFile, textViewResult, filename, tempFile, this);
             Toast.makeText(this, "Conversion completed.", Toast.LENGTH_LONG).show();
-        } catch (IOException | CloneNotSupportedException | DataFormatException
-                 | NoSuchAlgorithmException e) {
+        } catch (Exception e) {
             closeConversionFiles();
             if (outputFile != null && outputFile.exists() && !outputFile.delete()) {
                 textViewResult.setText("Conversion failed and the incomplete output could not be deleted: "
