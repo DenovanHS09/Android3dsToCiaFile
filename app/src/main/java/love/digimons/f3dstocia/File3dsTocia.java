@@ -48,6 +48,9 @@ public class File3dsTocia {
         int remaining = length;
         int copied = 0;
         while (remaining > 0) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IOException("Conversion cancelled.");
+            }
             int requested = Math.min(buffer.length, remaining);
             int count = rom.read(buffer, 0, requested);
             if (count < 0) {
