@@ -48,6 +48,9 @@ public class File3dsTocia {
         int remaining = length;
         int copied = 0;
         while (remaining > 0) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IOException("Conversion cancelled.");
+            }
             int requested = Math.min(buffer.length, remaining);
             int count = rom.read(buffer, 0, requested);
             if (count < 0) {
@@ -132,6 +135,13 @@ public class File3dsTocia {
 	@SuppressLint("SetTextI18n")
 	public static void toCia(Uri input_file, File cia_file, TextView textViewResult, String fn, File f3ds_file, Context context) throws IOException, NoSuchAlgorithmException, DataFormatException, CloneNotSupportedException {
 		rom = new RandomAccessFile(f3ds_file,"r");
+        byte[] ncsdMagic = new byte[4];
+        rom.seek(0x100);
+        rom.readFully(ncsdMagic);
+        if (ncsdMagic[0] != 'N' || ncsdMagic[1] != 'C'
+                || ncsdMagic[2] != 'S' || ncsdMagic[3] != 'D') {
+            throw new IOException("El archivo seleccionado no contiene una cabecera NCSD válida.");
+        }
 		rom.seek(0x108);
 
 		byte[] title_id = new byte[8];
@@ -147,11 +157,35 @@ public class File3dsTocia {
 		game_cxi_size = tmp2();
 		int manual_cfa_offset = tmp2();
 		int manual_cfa_size = tmp2();
-		tmp2();
+		int dlpchild_cfa_offset = tmp2();
 		int dlpchild_cfa_size = tmp2();
+
+        if (game_cxi_offset < 0x200 || game_cxi_size < 0x600
+                || (long) game_cxi_offset + game_cxi_size > rom.length()) {
+            throw new IOException("La partición CXI está fuera de los límites del archivo.");
+        }
+        if (manual_cfa_offset <= 0 || manual_cfa_size <= 0
+                || (long) manual_cfa_offset + manual_cfa_size > rom.length()) {
+            throw new IOException("Esta versión requiere una partición Manual CFA completa.");
+        }
+        if (dlpchild_cfa_offset != 0 || dlpchild_cfa_size != 0) {
+            throw new IOException("El archivo contiene una partición Download Play que esta versión todavía no puede conservar.");
+        }
 
 		logging("Converting " + fn + " (decrypted)...",textViewResult);
 
+		rom.seek(game_cxi_offset);
+        byte[] ncchMagic = new byte[4];
+        rom.seek(game_cxi_offset + 0x100);
+        rom.readFully(ncchMagic);
+        if (ncchMagic[0] != 'N' || ncchMagic[1] != 'C'
+                || ncchMagic[2] != 'C' || ncchMagic[3] != 'H') {
+            throw new IOException("La partición principal no contiene un encabezado NCCH válido.");
+        }
+        rom.seek(game_cxi_offset + 0x18F);
+        if ((rom.read() & 0x04) == 0) {
+            throw new IOException("El NCCH está cifrado. Esta conversión requiere un contenido descifrado.");
+        }
 		rom.seek(game_cxi_offset + 0x200);
 		extheader = new byte[0x400];
     	rom.readFully(extheader);

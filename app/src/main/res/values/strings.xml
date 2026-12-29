@@ -1,7 +1,19 @@
 <resources>
-    <string name="app_name">F3dsToCia</string>
-    <string name="title_home">转换页</string>
-    <string name="title_notifications">关于</string>
-    <string name="xz_3ds">选择3ds文件</string>
-    <string name="xc">输出在此</string>
+    <string name="app_name">Conversor 3DS</string>
+    <string name="title_home">Convertir</string>
+    <string name="title_notifications">Información</string>
+    <string name="home_title">Conversor de archivos Nintendo 3DS</string>
+    <string name="home_subtitle">Convierte entre CIA y las imágenes de cartucho 3DS / CCI.</string>
+    <string name="conversion_title">Selecciona un archivo para comenzar</string>
+    <string name="conversion_description">El formato se detecta automáticamente. Si eliges un CIA, podrás seleccionar la extensión de salida.</string>
+    <string name="select_file">Seleccionar archivo</string>
+    <string name="output_placeholder">Aquí aparecerá el progreso y el resultado de la conversión.</string>
+    <string name="info_title">Acerca del conversor</string>
+    <string name="info_intro">Herramienta para convertir archivos compatibles de Nintendo 3DS entre CIA y contenedores NCSD (.3DS / .CCI).</string>
+    <string name="info_supported_title">Compatibilidad actual</string>
+    <string name="info_supported_body">CIA → 3DS / CCI: admite aplicaciones CXI descifradas con un único contenido. No admite paquetes con varios contenidos, DLC, actualizaciones, CFA principal ni contenido cifrado.</string>
+    <string name="info_reverse_body">3DS / CCI → CIA: requiere una imagen descifrada con CXI y la partición Manual CFA. Las particiones Download Play no se conservan.</string>
+    <string name="info_warning_title">Importante</string>
+    <string name="info_warning_body">La cabecera NCSD reconstruida no está firmada por Nintendo. La compatibilidad depende del emulador o entorno utilizado. No se garantiza su funcionamiento como cartucho original.</string>
+    <string name="info_credits">Créditos: proyecto basado en trabajo previo de la comunidad. Comprueba siempre tus propios archivos y conserva una copia de seguridad.</string>
 </resources>
