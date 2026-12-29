@@ -5,6 +5,8 @@ import love.digimons.f3dstocia.ui.working.WorkingFragment;
 import android.app.ProgressDialog;
 import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -17,7 +19,6 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
@@ -26,6 +27,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -46,18 +48,70 @@ public class MainActivity extends AppCompatActivity implements WorkingFragment.O
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Check for a saved crash before inflating the normal UI. If layout or
+        // navigation initialization caused the previous crash, this safe path
+        // still allows the user to retrieve its stack trace.
+        File previousCrash = CrashReporter.getReportFile((CrashReporter) getApplication());
+        if (previousCrash.isFile()) {
+            showPreviousCrashReport(previousCrash);
+            return;
+        }
+
         ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-
         MaterialToolbar toolbar = binding.toolbar;
         setSupportActionBar(toolbar);
         AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.navigation_home, R.id.navigation_notifications).build();
-        NavController navController = Navigation.findNavController(
-                this, R.id.nav_host_fragment_activity_main);
+        // Resolve the controller from the NavHostFragment directly.
+        // This avoids relying on a view-level NavController tag during startup.
+        androidx.navigation.fragment.NavHostFragment navHost =
+                (androidx.navigation.fragment.NavHostFragment) getSupportFragmentManager()
+                        .findFragmentById(R.id.nav_host_fragment_activity_main);
+        if (navHost == null) {
+            navHost = androidx.navigation.fragment.NavHostFragment.create(
+                    R.navigation.mobile_navigation);
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.nav_host_fragment_activity_main, navHost)
+                    .setPrimaryNavigationFragment(navHost)
+                    .commitNow();
+        }
+        NavController navController = navHost.getNavController();
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
+    }
+
+
+    private void showPreviousCrashReport(File reportFile) {
+        String report;
+        try {
+            report = new String(Files.readAllBytes(reportFile.toPath()), StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            report = "No se pudo leer el informe: " + error.getMessage();
+        }
+        if (report.length() > 12000) {
+            report = report.substring(0, 12000) + "\n\n[Informe truncado para mostrarlo en pantalla]";
+        }
+        final String reportToCopy = report;
+        new AlertDialog.Builder(this)
+                .setTitle("Se detectó un cierre inesperado")
+                .setMessage("La ejecución anterior terminó con un error. Copia este informe y envíamelo para localizar la causa.\n\n" + reportToCopy)
+                .setPositiveButton("Copiar informe", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Informe de error Conversor 3DS", reportToCopy));
+                        Toast.makeText(this, "Informe copiado. Pégalo en el chat.", Toast.LENGTH_LONG).show();
+                        reportFile.delete();
+                    } else {
+                        Toast.makeText(this, "No se pudo acceder al portapapeles.", Toast.LENGTH_LONG).show();
+                    }
+                    finish();
+                })
+                .setNegativeButton("Cerrar", (dialog, which) -> finish())
+                .setCancelable(false)
+                .show();
     }
 
     @Override
