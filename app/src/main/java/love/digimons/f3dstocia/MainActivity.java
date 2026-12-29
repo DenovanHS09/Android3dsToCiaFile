@@ -19,7 +19,6 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
@@ -65,8 +64,20 @@ public class MainActivity extends AppCompatActivity implements WorkingFragment.O
         setSupportActionBar(toolbar);
         AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.navigation_home, R.id.navigation_notifications).build();
-        NavController navController = Navigation.findNavController(
-                this, R.id.nav_host_fragment_activity_main);
+        // Resolve the controller from the NavHostFragment directly.
+        // This avoids relying on a view-level NavController tag during startup.
+        androidx.navigation.fragment.NavHostFragment navHost =
+                (androidx.navigation.fragment.NavHostFragment) getSupportFragmentManager()
+                        .findFragmentById(R.id.nav_host_fragment_activity_main);
+        if (navHost == null) {
+            navHost = androidx.navigation.fragment.NavHostFragment.create(
+                    R.navigation.mobile_navigation);
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.nav_host_fragment_activity_main, navHost)
+                    .setPrimaryNavigationFragment(navHost)
+                    .commitNow();
+        }
+        NavController navController = navHost.getNavController();
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
