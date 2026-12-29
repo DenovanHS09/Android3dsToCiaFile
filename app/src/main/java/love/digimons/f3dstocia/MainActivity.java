@@ -49,17 +49,18 @@ public class MainActivity extends AppCompatActivity implements WorkingFragment.O
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
-        setContentView(binding.getRoot());
 
-        // If the previous launch crashed, enter a safe diagnostic screen first.
-        // This lets the user copy the saved stack trace without repeating the crash.
+        // Check for a saved crash before inflating the normal UI. If layout or
+        // navigation initialization caused the previous crash, this safe path
+        // still allows the user to retrieve its stack trace.
         File previousCrash = CrashReporter.getReportFile((CrashReporter) getApplication());
         if (previousCrash.isFile()) {
             showPreviousCrashReport(previousCrash);
             return;
         }
 
+        ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         MaterialToolbar toolbar = binding.toolbar;
         setSupportActionBar(toolbar);
         AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(
