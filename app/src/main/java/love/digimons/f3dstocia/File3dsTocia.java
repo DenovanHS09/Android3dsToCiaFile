@@ -33,7 +33,7 @@ public class File3dsTocia {
         }
         int completed = Math.max(0, Math.min(val, maxval));
         int percent = (int) ((completed / (double) maxval) * 100);
-        System.out.printf("\\r  %d%% %10d / %d", percent, completed, maxval);
+        System.out.printf("\r  %d%% %10d / %d", percent, completed, maxval);
         System.out.flush();
     }
 
